@@ -75,6 +75,11 @@ export class IosAssetGenerator extends AssetGenerator {
 
     const targetLogoWidthPercent = this.options.logoSplashScale ?? 0.2;
     const targetWidth = this.options.logoSplashTargetWidth ?? Math.floor((asset.width ?? 0) * targetLogoWidthPercent);
+    const splashWidth = IOS_1X_UNIVERSAL_ANYANY_SPLASH.width!;
+    const splashHeight = IOS_1X_UNIVERSAL_ANYANY_SPLASH.height!;
+    const resized = await sharp(asset.path)
+      .resize(Math.min(targetWidth, splashWidth), splashHeight, { fit: 'inside' })
+      .toBuffer();
 
     if (asset.kind === AssetKind.Logo) {
       // Generate light splash
@@ -97,7 +102,6 @@ export class IosAssetGenerator extends AssetGenerator {
             background: this.options.splashBackgroundColor ?? lightDefaultBackground,
           },
         });
-        const resized = await sharp(asset.path).resize(targetWidth).toBuffer();
         const lightOutputInfo = await canvas
           .composite([{ input: resized, gravity: sharp.gravity.center }])
           .png()
@@ -141,7 +145,6 @@ export class IosAssetGenerator extends AssetGenerator {
           background: this.options.splashBackgroundColorDark ?? darkDefaultBackground,
         },
       });
-      const resized = await sharp(asset.path).resize(targetWidth).toBuffer();
       const darkOutputInfo = await canvas
         .composite([{ input: resized, gravity: sharp.gravity.center }])
         .png()
