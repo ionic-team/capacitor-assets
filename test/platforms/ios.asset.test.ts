@@ -9,6 +9,14 @@ import sharp from 'sharp';
 import { join } from 'path';
 import { OutputAsset } from '../../src/output-asset';
 
+async function verifyLaunchImagesFitMemoryLimit(generatedAssets: OutputAsset<IosOutputAssetTemplate>[]) {
+  const splashes = generatedAssets.filter(({ template }) => template.kind !== AssetKind.Icon);
+  for (const asset of splashes) {
+    const { width, height } = await sharp(Object.values(asset.destFilenames)[0]).metadata();
+    expect(width * height * 4).toBeLessThan(25_000_000);
+  }
+}
+
 describe('iOS Asset Test', () => {
   let ctx: Context;
   let assets: Assets;
@@ -57,6 +65,7 @@ describe('iOS Asset Test', () => {
     let dest = generatedAssets[0].getDestFilename(generatedAssets[0]?.template.name);
     expect(generatedAssets.length).toBe(3);
     expect(await pathExists(dest ?? '')).toBe(true);
+    await verifyLaunchImagesFitMemoryLimit(generatedAssets);
 
     generatedAssets = ((await assets.splashDark?.generate(strategy, ctx.project)) ??
       []) as OutputAsset<IosOutputAssetTemplate>[];
@@ -64,6 +73,7 @@ describe('iOS Asset Test', () => {
     dest = generatedAssets[0].getDestFilename(generatedAssets[0]?.template.name);
     expect(generatedAssets.length).toBe(3);
     expect(await pathExists(dest ?? '')).toBe(true);
+    await verifyLaunchImagesFitMemoryLimit(generatedAssets);
 
     const contentsJson = JSON.parse(
       await readFile(join(ctx.project.config.ios!.path!, IOS_SPLASH_IMAGE_SET_PATH, 'Contents.json'), {
@@ -147,10 +157,12 @@ describe('iOS Asset Test - Logo Only', () => {
     expect(contentsJson.images.find((i) => i.filename === IosAssets.IOS_2X_UNIVERSAL_ANYANY_SPLASH_DARK.name));
 
     await verifySizes(generatedAssets);
+    await verifyLaunchImagesFitMemoryLimit(generatedAssets);
   });
 
   it('Should generate icons and splashes from logo-dark', async () => {
     const strategy = new IosAssetGenerator({
+      logoSplashTargetWidth: 2500,
       splashBackgroundColor: '#999999',
       splashBackgroundColorDark: '#122140',
     });
@@ -180,5 +192,6 @@ describe('iOS Asset Test - Logo Only', () => {
     expect(contentsJson.images.find((i) => i.filename === IosAssets.IOS_2X_UNIVERSAL_ANYANY_SPLASH_DARK.name));
 
     await verifySizes(generatedAssets);
+    await verifyLaunchImagesFitMemoryLimit(generatedAssets);
   });
 });
